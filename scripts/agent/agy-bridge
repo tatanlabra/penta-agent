@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+Usage:
+  agy-bridge run --caller <codex|claude|human|other> --mode <plan|review|patch|test|explain> --timeout <duration> [--public-export] <task.md>
+
+This public wrapper validates that a task is safe to export. Replace the final
+execution block with your own Antigravity command after reviewing the policy.
+EOF
+  exit 2
+}
+
+if [[ $# -lt 1 || "$1" != "run" ]]; then
+  usage
+fi
+shift
+
+caller=""
+mode=""
+timeout_duration=""
+public_export=0
+task_file=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --caller)
+      caller="${2:-}"
+      shift 2
+      ;;
+    --mode)
+      mode="${2:-}"
+      shift 2
+      ;;
+    --timeout)
+      timeout_duration="${2:-}"
+      shift 2
+      ;;
+    --public-export)
+      public_export=1
+      shift
+      ;;
+    -*)
+      usage
+      ;;
+    *)
+      task_file="$1"
+      shift
+      ;;
+  esac
+done
+
+if [[ -z "$caller" || -z "$mode" || -z "$timeout_duration" || -z "$task_file" ]]; then
+  usage
+fi
+
+if [[ ! -f "$task_file" ]]; then
+  echo "ERROR: task file not found" >&2
+  exit 2
+fi
+
+if [[ "$public_export" -eq 1 ]]; then
+  if grep -Eiq '(/home/|/Users/|\.env|BEGIN .*PRIVATE KEY|API[_-]?KEY[[:space:]]*=|TOKEN[[:space:]]*=|SECRET[[:space:]]*=|PASSWORD[[:space:]]*=|192\.168\.|10\.)' "$task_file"; then
+    echo "ERROR: --public-export task looks sensitive; refusing export" >&2
+    exit 2
+  fi
+fi
+
+run_id="$(date -u +%Y%m%dT%H%M%SZ)-${caller}-${mode}"
+run_dir=".agents/runs/${run_id}"
+mkdir -p "$run_dir"
+
+cat >"${run_dir}/status.json" <<EOF
+{
+  "run_id": "${run_id}",
+  "caller": "${caller}",
+  "mode": "${mode}",
+  "status": "placeholder",
+  "note": "Replace this public placeholder with your own agy invocation."
+}
+EOF
+
+cat >"${run_dir}/result.md" <<'EOF'
+# AGY_RESULT
+status: placeholder
+
+The public wrapper validated the task boundary but did not call an external
+provider. Edit scripts/agent/agy-bridge locally before using it for real
+delegation.
+EOF
+
+echo "AGY_BRIDGE_RESULT: ${run_dir}/result.md"

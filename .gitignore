@@ -1,0 +1,29 @@
+# Runtime state
+.agents/
+_handoff/
+handoffs/
+artifacts/
+memory/*.jsonl
+memory/*.yaml
+memory/*.sqlite
+memory/qdrant_storage/
+
+# Local credentials and private config
+.env
+*.env
+*.pem
+*.key
+*secret*
+*credential*
+*token*
+!scripts/scan_secret_literals.py
+.ssh/
+.codex*/
+.claude*/
+.gemini*/
+
+# Python/cache/build artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store

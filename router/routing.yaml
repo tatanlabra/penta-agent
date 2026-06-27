@@ -1,0 +1,48 @@
+version: 1
+policy_version: public_sanitized
+rules:
+  - id: penta_agent_ops
+    priority: 95
+    match_any:
+      - penta-agent
+      - penta agent
+      - multi-agent
+      - multiagente
+      - mcp
+      - handoff
+      - routing
+      - claude
+      - gemini
+      - copilot
+    planner: codex
+    primary: codex
+    reviewer: claude
+    escalate_to: human
+    validator_chain:
+      - gemini
+    fallback_chain:
+      - gemini
+    planning:
+      proactive_skills:
+        - handoff-protocol
+        - recall-context
+      mcp_policy:
+        mode: conditional
+        allowed_paths:
+          - claude_to_codex_mcp
+          - gemini_to_codex_mcp
+      provider_roles:
+        planning_sidecars:
+          architect_reviewer: claude
+          explorer: gemini
+          validator: gemini
+          canary: copilot
+      discard_rules:
+        sensitive_recall: true
+        copilot_not_independent: true
+
+default:
+  id: default
+  planner: codex
+  primary: codex
+  reviewer: human

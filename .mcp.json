@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "codex": {
+      "type": "stdio",
+      "command": "./scripts/codex_mcp.sh",
+      "args": [
+        "mcp-server"
+      ],
+      "env": {}
+    }
+  }
+}
