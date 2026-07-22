@@ -1,0 +1,67 @@
+# Flags consumed by triage to reorder the delegation chain.
+#
+# A flag reorders or reinforces. No flag moves heavy execution off the executor,
+# and none of them can silently remove the human checkpoint.
+
+version: 1
+policy_version: public_sanitized_v3_1
+
+flags:
+  need_independent_provider:
+    description: >-
+      The answer must not come from the same provider that produced the work
+      under review.
+    effect:
+      reinforces_human_checkpoint: true
+      requires_reason: true
+      excludes: [copilot]   # the canary does not count as independent
+
+  high_risk:
+    description: Security, privacy, irreversibility, or outward-facing effects.
+    effect:
+      reinforces_human_checkpoint: true
+      requires_reason: true
+
+  quota_pressure:
+    description: >-
+      Observed pressure on a provider's quota. May be raised automatically from
+      local usage records rather than declared by hand.
+    effect:
+      reorder_fallback_chain: [gemini, copilot]
+
+  friction_detected:
+    description: >-
+      The task is not converging: repeated failures, contradictory evidence, or
+      a plan that keeps getting rewritten.
+    effect:
+      raise_executor_reasoning_effort: true
+      force_outgoing_review_to: claude
+      moves_execution: false
+
+  latency_sensitive:
+    description: The human is waiting on this in real time.
+    effect:
+      excludes: [copilot]
+
+  reviewer_saturated:
+    description: >-
+      The reviewer genuinely cannot keep up. This is not the normal answer to
+      friction; friction_detected is.
+    effect:
+      allow_reviewer_substitution: true
+      requires_reason: true
+
+  copilot_canary:
+    description: >-
+      Explicit opt-in for the canary. Without this flag, a benchmark, or a smoke
+      test, the canary does not participate.
+    effect:
+      enables: [copilot]
+
+complexity:
+  # Complexity must be recorded by rule, flag, or log entry.
+  # It must never be inferred from cost or personal preference.
+  simple:   { reviewer_tier: balanced }
+  medium:   { reviewer_tier: balanced }
+  complex:  { reviewer_tier: deep, requires_justification: true }
+  critical: { reviewer_tier: deep, requires_justification: true }

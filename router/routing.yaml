@@ -1,5 +1,7 @@
-version: 1
-policy_version: public_sanitized
+version: 2
+policy_version: public_sanitized_v3_1
+planner_precedence: [cli_explicit, project_override, global_default]
+
 rules:
   - id: penta_agent_ops
     priority: 95
@@ -11,21 +13,23 @@ rules:
       - mcp
       - handoff
       - routing
-      - claude
-      - gemini
-      - copilot
+      - delegation
     planner: codex
     primary: codex
     reviewer: claude
     escalate_to: human
-    validator_chain:
-      - gemini
-    fallback_chain:
-      - gemini
+    skills: [handoff-protocol]
+    memory_key: penta_agent_ops
+    # Sensitive baseline: the human checkpoint stays on by default here.
+    human_checkpoint: true
+    validator_chain: [gemini]
+    fallback_chain: [gemini]
     planning:
       proactive_skills:
         - handoff-protocol
         - recall-context
+      history_signal:
+        mode: likely
       mcp_policy:
         mode: conditional
         allowed_paths:
@@ -41,8 +45,54 @@ rules:
         sensitive_recall: true
         copilot_not_independent: true
 
+  # Example of a domain rule where the reviewer, not the executor, leads.
+  # Replace the match terms and skills with your own work.
+  - id: domain_example
+    priority: 60
+    match_any:
+      - example-domain
+    planner: codex
+    primary: claude
+    reviewer: codex
+    escalate_to: human
+    skills: []
+    memory_key: domain_example
+    human_checkpoint: true
+    validator_chain: [gemini]
+    fallback_chain: [gemini]
+    planning:
+      proactive_skills: [handoff-protocol, recall-context]
+      history_signal:
+        mode: likely
+
 default:
   id: default
   planner: codex
   primary: codex
-  reviewer: human
+  reviewer: claude
+  escalate_to: human
+  skills: []
+  memory_key: default_general
+  human_checkpoint: false
+  validator_chain: [gemini]
+  fallback_chain: [gemini]
+  planning:
+    proactive_skills: [handoff-protocol]
+    history_signal:
+      mode: opportunistic
+    mcp_policy:
+      mode: conditional
+      allowed_paths: [claude_to_codex_mcp, gemini_to_codex_mcp]
+    provider_roles:
+      planning_sidecars:
+        architect_reviewer: claude
+        explorer: gemini
+        validator: gemini
+        canary: copilot
+      execution_sidecars:
+        reviewer: claude
+        validator: gemini
+        canary: copilot
+    discard_rules:
+      sensitive_recall: true
+      copilot_not_independent: true

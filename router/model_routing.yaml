@@ -1,0 +1,68 @@
+# Model routing — anti-fragile by construction.
+#
+# The rule that matters: do not pin a provider's "top" model anywhere in docs or
+# scripts. Lead with the provider's own default alias; fall back to concrete IDs
+# only if that default fails.
+#
+# When a provider retires an ID, discovery marks it unavailable and the router
+# continues with the rest. Nothing breaks, and no file has to be edited in a
+# hurry.
+
+version: 1
+policy_version: public_sanitized_v3_1
+
+principles:
+  lead_with_default_alias: true
+  pin_concrete_ids: false
+  discovery_refreshes_catalog: true
+  # A provider's own config file owns its preference. Routing does not override it.
+  provider_config_is_authoritative: true
+
+providers:
+  executor:
+    default: __default__
+    # Concrete IDs are populated by discovery, not written by hand.
+    fallbacks: []
+    tiers:
+      light: __default_mini__
+      full: __default__
+
+  reviewer:
+    default: __default__
+    fallbacks: []
+    tiers:
+      fast: __default_fast__
+      balanced: __default__
+      deep: __default_deep__
+
+  explorer:
+    default: __default__
+    fallbacks: []
+    # The transport does not expose model selection, so tier routing is a no-op here.
+    tier_routing_supported: false
+
+  canary:
+    default: __default__
+    fallbacks: []
+
+  cheap_gateway:
+    # Stable aliases resolve to concrete models through the gateway config, so
+    # retiring a model never means editing a playbook.
+    default: cheap
+    aliases: [cheap, cheap-code, cheap-reasoner]
+    critical_path: false
+    probe: loopback   # local probe, no quota spend
+
+discovery:
+  schedule: daily
+  cache: memory/model-discovery-cache.yaml   # local, not versioned
+  on_unavailable: mark_and_continue
+  # A probe failure is a probe failure. Only a real provider rejection blocks.
+  blocking_error_types: [provider_rejection]
+  non_blocking_error_types: [timeout, oom, binary_missing]
+
+effective_model_reporting:
+  # Many CLIs only expose "__default__". MODEL-REPORT is how the effective model
+  # becomes knowable at all.
+  preferred_source: model_report
+  line_format: 'MODEL-REPORT: {"agent":"<agent>","provider":"<provider>","model":"<model>","source":"self_report"}'
